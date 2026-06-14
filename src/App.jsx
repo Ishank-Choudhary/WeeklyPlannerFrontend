@@ -1,12 +1,19 @@
+import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Navbar from "./components/Navbar";
 import Dashboard from "./pages/dashboard";
+import WeeklyPlanner from "./pages/weekly";
+import NotesPage from "./pages/notes";
 
 function App() {
   return (
-    <>
+    <BrowserRouter>
       <Navbar />
-      <Dashboard />
-    </>
+      <Routes>
+        <Route path="/" element={<Dashboard />} />
+        <Route path="/weekly" element={<WeeklyPlanner />} />
+  <Route path="/notes" element={<NotesPage />} />
+      </Routes>
+    </BrowserRouter>
   );
 }
 

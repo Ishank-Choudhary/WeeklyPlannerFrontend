@@ -1,15 +1,32 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
-function Calendar() {
+function Calendar({ view = 'year', initialMonth, initialYear }) {
   const today = new Date();
+  const currentDay = today.getDate();
+  const currentMonth = today.getMonth();
+  const currentYear = today.getFullYear();
 
-  const [selectedMonth, setSelectedMonth] = useState(
-    today.getMonth()
-  );
+  const [selectedYear, setSelectedYear] = useState(currentYear);
+  const NOTES_KEY = 'calendar-notes-v1';
 
-  const [selectedYear, setSelectedYear] = useState(
-    today.getFullYear()
-  );
+  const [selectedDate, setSelectedDate] = useState(null); // ISO date string YYYY-MM-DD
+  const [notes] = useState(() => {
+    try {
+      const raw = localStorage.getItem(NOTES_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch {
+      // ignore localStorage parse errors
+    }
+    return {};
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(NOTES_KEY, JSON.stringify(notes));
+    } catch {
+      // ignore localStorage write errors
+    }
+  }, [notes]);
 
   const months = [
     "January",
@@ -28,91 +45,133 @@ function Calendar() {
 
   const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-  const currentDay = today.getDate();
-  const currentMonth = today.getMonth();
-  const currentYear = today.getFullYear();
+  const handlePrevYear = () => setSelectedYear((y) => y - 1);
+  const handleNextYear = () => setSelectedYear((y) => y + 1);
+  const handleToday = () => setSelectedYear(currentYear);
 
-  const daysInMonth = new Date(
-    selectedYear,
-    selectedMonth + 1,
-    0
-  ).getDate();
+  // month view state
+  const [selectedMonth, setSelectedMonth] = useState(typeof initialMonth === 'number' ? initialMonth : currentMonth);
+  const [selectedYearForMonth, setSelectedYearForMonth] = useState(typeof initialYear === 'number' ? initialYear : currentYear);
+  const handlePrevMonth = () => {
+    if (selectedMonth === 0) {
+      setSelectedMonth(11);
+      setSelectedYearForMonth(selectedYearForMonth - 1);
+    } else setSelectedMonth((m) => m - 1);
+  };
+  const handleNextMonth = () => {
+    if (selectedMonth === 11) {
+      setSelectedMonth(0);
+      setSelectedYearForMonth(selectedYearForMonth + 1);
+    } else setSelectedMonth((m) => m + 1);
+  };
+  const handleTodayMonth = () => { setSelectedMonth(currentMonth); setSelectedYearForMonth(currentYear); };
 
-  const firstDay = new Date(
-    selectedYear,
-    selectedMonth,
-    1
-  ).getDay();
+  const renderMonth = (mIndex) => {
+    const firstDay = new Date(selectedYear, mIndex, 1).getDay();
+    const daysInMonth = new Date(selectedYear, mIndex + 1, 0).getDate();
+    const cells = [];
+    for (let i = 0; i < firstDay; i++) cells.push(null);
+    for (let d = 1; d <= daysInMonth; d++) cells.push(d);
 
-  const dates = [];
+    return (
+      <div key={mIndex} className="month-box">
+        <div className="month-name">{months[mIndex]}</div>
+        <div className="date-grid">
+          {days.map((dn) => (
+            <div key={dn} className="day-name small">{dn}</div>
+          ))}
+          {cells.map((c, idx) => {
+            const isToday = c === currentDay && mIndex === currentMonth && selectedYear === currentYear;
+            const iso = c ? `${selectedYear}-${String(mIndex+1).padStart(2,'0')}-${String(c).padStart(2,'0')}` : null;
+            const isSelected = iso && iso === selectedDate;
+            return (
+              <div
+                key={idx}
+                role={c ? 'button' : undefined}
+                tabIndex={c ? 0 : -1}
+                onKeyDown={c ? (e)=>{ if (e.key === 'Enter') setSelectedDate(iso);} : undefined}
+                onClick={c ? ()=>setSelectedDate(iso) : undefined}
+                className={`date-cell ${isToday ? 'current-date' : ''} ${isSelected ? 'selected-date' : ''}`}
+                aria-label={c ? `${months[mIndex]} ${c}, ${selectedYear}` : ''}
+                data-date={iso}
+              >
+                {c || ''}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
 
-  for (let i = 0; i < firstDay; i++) {
-    dates.push(null);
+  // If month view requested, render single month UI
+  if (view === 'month') {
+    const daysInMonth = new Date(selectedYearForMonth, selectedMonth + 1, 0).getDate();
+    const firstDay = new Date(selectedYearForMonth, selectedMonth, 1).getDay();
+    const dates = [];
+    for (let i = 0; i < firstDay; i++) dates.push(null);
+    for (let d = 1; d <= daysInMonth; d++) dates.push(d);
+
+    return (
+      <div className="calendar">
+        <div className="calendar-header">
+          <button className="nav-btn" onClick={handlePrevMonth}>←</button>
+          <div className="calendar-selectors">
+            <select value={selectedMonth} onChange={(e)=>setSelectedMonth(Number(e.target.value))} className="month-select">
+              {months.map((m, idx)=> <option key={m} value={idx}>{m}</option>)}
+            </select>
+            <select value={selectedYearForMonth} onChange={(e)=>setSelectedYearForMonth(Number(e.target.value))} className="year-select">
+              {Array.from({ length: 21 }, (_, i) => currentYear - 10 + i).map((y) => (
+                <option key={y} value={y}>{y}</option>
+              ))}
+            </select>
+          </div>
+          <button className="nav-btn" onClick={handleNextMonth}>→</button>
+          <button className="today-btn" onClick={handleTodayMonth}>Today</button>
+        </div>
+
+        <div className="calendar-days">
+          {days.map((day)=> <div key={day} className="day-name">{day}</div>)}
+        </div>
+
+        <div className="calendar-dates">
+          {dates.map((date, index)=>{
+            const isToday = date === currentDay && selectedMonth === currentMonth && selectedYearForMonth === currentYear;
+            const iso = date ? `${selectedYearForMonth}-${String(selectedMonth+1).padStart(2,'0')}-${String(date).padStart(2,'0')}` : null;
+            const isSelected = iso && iso === selectedDate;
+            return (
+              <div key={index} className={`calendar-date ${isToday ? 'current-date' : ''} ${isSelected ? 'selected-date' : ''}`} role={date ? 'button' : undefined} tabIndex={date?0:-1} aria-label={date? `${months[selectedMonth]} ${date}, ${selectedYearForMonth}` : ''} data-date={iso}>
+                {date}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
   }
 
-  for (let i = 1; i <= daysInMonth; i++) {
-    dates.push(i);
-  }
-
+  // default: year view
   return (
     <div className="calendar">
       <div className="calendar-header">
-        <select
-          value={selectedMonth}
-          onChange={(e) =>
-            setSelectedMonth(Number(e.target.value))
-          }
-        >
-          {months.map((month, index) => (
-            <option key={index} value={index}>
-              {month}
-            </option>
-          ))}
-        </select>
+        <button className="nav-btn" onClick={handlePrevYear}>←</button>
 
-        <select
-          value={selectedYear}
-          onChange={(e) =>
-            setSelectedYear(Number(e.target.value))
-          }
-        >
-          {Array.from(
-            { length: 10 },
-            (_, i) => currentYear - 5 + i
-          ).map((year) => (
-            <option key={year} value={year}>
-              {year}
-            </option>
-          ))}
-        </select>
+        <div className="calendar-selectors">
+          <select value={selectedYear} onChange={(e) => setSelectedYear(Number(e.target.value))} className="year-select">
+            {Array.from({ length: 21 }, (_, i) => currentYear - 10 + i).map((y) => (
+              <option key={y} value={y}>{y}</option>
+            ))}
+          </select>
+        </div>
+
+        <button className="nav-btn" onClick={handleNextYear}>→</button>
+        <button className="today-btn" onClick={handleToday}>Today</button>
       </div>
 
-      <div className="calendar-days">
-        {days.map((day) => (
-          <div key={day} className="day-name">
-            {day}
-          </div>
-        ))}
-      </div>
-
-      <div className="calendar-dates">
-        {dates.map((date, index) => {
-          const isToday =
-            date === currentDay &&
-            selectedMonth === currentMonth &&
-            selectedYear === currentYear;
-
-          return (
-            <div
-              key={index}
-              className={`calendar-date ${
-                isToday ? "current-date" : ""
-              }`}
-            >
-              {date}
-            </div>
-          );
-        })}
+      <div className="year-calendar">
+        <div className="month-grid">
+          {months.map((_, i) => renderMonth(i))}
+        </div>
       </div>
     </div>
   );
