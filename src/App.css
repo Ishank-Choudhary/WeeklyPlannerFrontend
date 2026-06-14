@@ -1,0 +1,66 @@
+.nav-links {
+  display: flex;
+  gap: 20px; /* space between items */
+  list-style: none; /* removes bullets */
+}
+.navbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.dashboard {
+  display: flex;
+  gap: 40px;
+  padding: 30px;
+}
+
+.calendar {
+  width: 450px;
+  padding: 20px;
+  background: white;
+  border-radius: 20px;
+}
+
+.calendar-header {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.calendar-header select {
+  padding: 8px;
+}
+
+.calendar-days,
+.calendar-dates {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 8px;
+}
+
+.day-name {
+  text-align: center;
+  font-weight: bold;
+}
+
+.calendar-date {
+  height: 50px;
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.calendar-date:hover {
+  background-color: #f0f0f0;
+}
+
+.current-date {
+  background-color: #1752ff;
+  color: white;
+  font-weight: bold;
+  border-radius: 50%;
+}
