@@ -129,13 +129,13 @@ export default function WeeklyPlanner() {
   const [modalMode, setModalMode] = useState(null);
   const [modalColId, setModalColId] = useState(null);
   const [editingTaskId, setEditingTaskId] = useState(null);
-  const [form, setForm] = useState({ title: '', priority: 'Medium', category: '', progress: 0 });
+  const [form, setForm] = useState({ title: '', priority: 'Medium', category: '', progress: 0, hours: 0 });
 
   function openAddModal(colId) {
     setModalMode('add');
     setModalColId(colId);
     setEditingTaskId(null);
-    setForm({ title: '', priority: 'Medium', tag: '', progress: 0 });
+    setForm({ title: '', priority: 'Medium', tag: '', progress: 0, hours: 0 });
     setModalOpen(true);
   }
 
@@ -143,7 +143,7 @@ export default function WeeklyPlanner() {
     setModalMode('edit');
     setModalColId(colId);
     setEditingTaskId(task.id);
-    setForm({ title: task.title, priority: task.priority || 'Medium', category: task.category || '', progress: task.progress || 0 });
+    setForm({ title: task.title, priority: task.priority || 'Medium', category: task.category || '', progress: task.progress || 0, hours: task.hours || 0 });
     setModalOpen(true);
   }
 
@@ -154,10 +154,10 @@ export default function WeeklyPlanner() {
   function handleSubmitModal(e) {
     e.preventDefault();
     if (modalMode === 'add') {
-      const newTask = { id: `t-${Date.now()}`, title: form.title, priority: form.priority, category: form.category, progress: Number(form.progress || 0) };
+      const newTask = { id: `t-${Date.now()}`, title: form.title, priority: form.priority, category: form.category, progress: Number(form.progress || 0), hours: Number(form.hours || 0) };
       setBoard((prev) => prev.map((c) => c.id === modalColId ? { ...c, tasks: [...c.tasks, newTask] } : c));
     } else if (modalMode === 'edit') {
-      setBoard((prev) => prev.map((c) => ({ ...c, tasks: c.tasks.map((t) => t.id === editingTaskId ? { ...t, title: form.title, priority: form.priority, category: form.category, progress: Number(form.progress || 0) } : t) })));
+      setBoard((prev) => prev.map((c) => ({ ...c, tasks: c.tasks.map((t) => t.id === editingTaskId ? { ...t, title: form.title, priority: form.priority, category: form.category, progress: Number(form.progress || 0), hours: Number(form.hours || 0) } : t) })));
     }
     closeModal();
   }
@@ -271,6 +271,10 @@ export default function WeeklyPlanner() {
             <label>
               Progress
               <input type="number" min="0" max="100" value={form.progress} onChange={(e)=>setForm({...form, progress: e.target.value})} />
+            </label>
+            <label>
+              Hours
+              <input type="number" min="0" step="0.25" value={form.hours} onChange={(e)=>setForm({...form, hours: e.target.value})} />
             </label>
             <div className="modal-actions">
               <button type="submit" className="primary">Save</button>
