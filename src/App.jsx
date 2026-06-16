@@ -11,7 +11,7 @@ function App() {
       <Routes>
         <Route path="/" element={<Dashboard />} />
         <Route path="/weekly" element={<WeeklyPlanner />} />
-  <Route path="/notes" element={<NotesPage />} />
+        <Route path="/notes" element={<NotesPage />} />
       </Routes>
     </BrowserRouter>
   );

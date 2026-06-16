@@ -21,11 +21,6 @@ function Navbar() {
             Daily Notes
           </NavLink>
         </li>
-        <li>
-          <NavLink to="/summary" className={({ isActive }) => (isActive ? 'active' : '')}>
-            Summary
-          </NavLink>
-        </li>
       </ul>
     </nav>
   );

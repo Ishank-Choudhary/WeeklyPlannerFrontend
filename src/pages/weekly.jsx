@@ -42,6 +42,16 @@ function generateInitialBoard() {
   });
 }
 
+function isValidBoard(value) {
+  if (!Array.isArray(value)) {
+    return false;
+  }
+
+  return value.every((column) =>
+    column && typeof column === 'object' && Array.isArray(column.tasks),
+  );
+}
+
 function getWeekRange() {
   const today = new Date();
   const day = today.getDay();
@@ -98,7 +108,12 @@ export default function WeeklyPlanner() {
   const [board, setBoard] = useState(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) return JSON.parse(raw);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (isValidBoard(parsed)) {
+          return parsed;
+        }
+      }
     } catch {
       // ignore
     }
