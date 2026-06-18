@@ -80,66 +80,231 @@ function Dashboard() {
     const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     return `${monday.getDate()} ${monthNames[monday.getMonth()]} - ${sunday.getDate()} ${monthNames[sunday.getMonth()]}, ${sunday.getFullYear()}`;
   };
+  // derived groups
+  const pending = tasks.filter(t => !t.completed && !(t.progress > 0 && t.total && t.progress < t.total));
+  const inProgress = tasks.filter(t => !t.completed && t.progress !== undefined && t.total && t.progress < t.total);
+  const completedTasks = tasks.filter(t => t.completed);
+
+  const completionRate = tasks.length ? Math.round((completedTasks.length / tasks.length) * 100) : 0;
+
+  const [filter, setFilter] = useState('pending'); // 'pending' | 'inprogress' | 'completed'
+
+  const filteredTasks = filter === 'pending' ? pending : filter === 'inprogress' ? inProgress : completedTasks;
+
+  // animated KPIs
+  const [animPending, setAnimPending] = useState(0);
+  const [animInProgress, setAnimInProgress] = useState(0);
+  const [animCompleted, setAnimCompleted] = useState(0);
+  const [animRate, setAnimRate] = useState(0);
+
+  // confirmation modal for clearing completed
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  // aria-live announcement text for screen readers
+  const [announceText, setAnnounceText] = useState('');
+
+  useEffect(() => {
+    if (!confirmOpen) return;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setConfirmOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [confirmOpen]);
+
+  useEffect(()=>{
+    let raf;
+    const start = performance.now();
+    const duration = 700;
+    const from = { p: 0, i: 0, c: 0, r: 0 };
+    const to = { p: pending.length, i: inProgress.length, c: completedTasks.length, r: completionRate };
+    function step(now){
+      const t = Math.min(1, (now - start)/duration);
+      const ease = t<.5 ? 2*t*t : -1 + (4-2*t)*t;
+      setAnimPending(Math.round(from.p + (to.p - from.p)*ease));
+      setAnimInProgress(Math.round(from.i + (to.i - from.i)*ease));
+      setAnimCompleted(Math.round(from.c + (to.c - from.c)*ease));
+      setAnimRate(Math.round(from.r + (to.r - from.r)*ease));
+      if (t < 1) raf = requestAnimationFrame(step);
+    }
+    raf = requestAnimationFrame(step);
+    return ()=> cancelAnimationFrame(raf);
+  }, [pending.length, inProgress.length, completedTasks.length, completionRate]);
 
   return (
     <div className="dashboard">
       <div className="calendar-section">
         <Calendar view="month" />
       </div>
+      {confirmOpen && (
+        <div className="confirm-backdrop" onClick={() => setConfirmOpen(false)}>
+          <div className="confirm-modal" onClick={(e)=>e.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+            <div id="confirm-title" style={{ fontSize:18, fontWeight:700 }}>Clear completed tasks?</div>
+            <div style={{ marginTop:8, color:'#9ca3af' }}>This will move all completed tasks to the archive and remove them from your current list. This action can be undone from the Archive.</div>
+            <div className="confirm-actions">
+              <button className="small" onClick={()=>setConfirmOpen(false)}>Cancel</button>
+              <button className="small primary" onClick={()=>{
+                const completed = tasks.filter(t => t.completed);
+                if (completed.length > 0) {
+                  setArchive(prev => [...completed, ...prev]);
+                  setTasks(prev => prev.filter(t => !t.completed));
+                  // announce to screen readers
+                  setAnnounceText(`${completed.length} task${completed.length>1 ? 's' : ''} archived`);
+                  // clear the announcement after a few seconds
+                  setTimeout(()=> setAnnounceText(''), 4000);
+                }
+                setConfirmOpen(false);
+              }}>Confirm</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="summary-section">
-        <h2>Current Week</h2>
-        <p className="week-range">{getWeekRange()} (to sync with the calendar)</p>
-        <h3>Completed Tasks</h3>
-
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 12 }}>
-          <button className="small" onClick={() => {
-            // move completed to archive
-            const completed = tasks.filter(t => t.completed);
-            if (completed.length === 0) return;
-            setArchive(prev => [...completed, ...prev]);
-            setTasks(prev => prev.filter(t => !t.completed));
-          }}>Clear completed</button>
-
-          <button className="small" onClick={() => {
-            // show archive toggle (simple approach: open archive in-place by toggling a local state)
-            const el = document.getElementById('archive-section');
-            if (el) el.style.display = el.style.display === 'none' ? 'block' : 'none';
-          }}>Toggle Archive</button>
+        {/* aria-live region for announcements (polite) */}
+        <div aria-live="polite" style={{ position: 'absolute', left: -9999, top: 'auto', width: 1, height: 1, overflow: 'hidden' }}>{announceText}</div>
+        <div className="summary-header">
+          <div>
+            <h2>Current Week</h2>
+            <p className="week-range">{getWeekRange()}</p>
+          </div>
+          <div className="kpi-grid" role="region" aria-label="Summary statistics">
+            <div className="kpi-card kpi-pending" aria-hidden>
+              <div className="kpi-label">Pending Tasks</div>
+              <div className="kpi-value">{animPending}</div>
+            </div>
+            <div className="kpi-card kpi-progress" aria-hidden>
+              <div className="kpi-label">In Progress</div>
+              <div className="kpi-value">{animInProgress}</div>
+            </div>
+            <div className="kpi-card kpi-completed" aria-hidden>
+              <div className="kpi-label">Completed</div>
+              <div className="kpi-value">{animCompleted}</div>
+            </div>
+            <div className="kpi-card kpi-rate" aria-hidden>
+              <div className="kpi-label">Completion Rate</div>
+              <div className="kpi-value">{animRate}%</div>
+            </div>
+          </div>
         </div>
 
-        <div className="tasks-container">
-          {tasks.filter((task) => task.completed).sort((a,b)=> new Date(b.date||0) - new Date(a.date||0)).map((task) => (
-            <div key={task.id} className="task-card">
-              <div className="task-checkbox">
-                <input type="checkbox" checked={task.completed} readOnly />
-              </div>
-              <div className="task-content">
-                <h4 className="task-title">{task.title}</h4>
-                <div className="task-meta">
-                  <span className="task-category">Category: {task.category}</span>
-                  {task.priority && <span className="task-priority">Priority: {task.priority}</span>}
-                  {task.categoryLabel && <span className="task-category">{task.categoryLabel}</span>}
-                </div>
-                <div className="task-meta">
-                  <span className="task-date">{task.date ? new Date(task.date).toLocaleString() : '—'}</span>
-                  <span className="task-meta" style={{ marginLeft: 8 }}>{relativeTime(task.date)}</span>
-                  <span className="task-status pill" style={{ marginLeft: 8 }}>{task.completed ? 'Completed' : 'Pending'}</span>
-                </div>
-                {task.progress !== undefined && (
-                  <div className="task-progress">
-                    <div className="progress-bar">
-                      <div 
-                        className="progress-fill" 
-                        style={{ width: `${(task.progress / task.total) * 100}%` }}
-                      ></div>
-                    </div>
-                    <span className="progress-text">Progress: {task.progress} / {task.total} Completed</span>
-                  </div>
-                )}
-              </div>
+        <div className="tabs-row">
+          <div className="tabs">
+            <button
+              role="tab"
+              aria-selected={filter==='pending'}
+              tabIndex={0}
+              className={`tab ${filter==='pending' ? 'active' : ''}`}
+              onClick={()=>setFilter('pending')}
+              onKeyDown={(e)=>{ if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setFilter('pending') } }}
+            >Pending ({pending.length})</button>
+            <button
+              role="tab"
+              aria-selected={filter==='inprogress'}
+              tabIndex={0}
+              className={`tab ${filter==='inprogress' ? 'active' : ''}`}
+              onClick={()=>setFilter('inprogress')}
+              onKeyDown={(e)=>{ if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setFilter('inprogress') } }}
+            >In Progress ({inProgress.length})</button>
+            <button
+              role="tab"
+              aria-selected={filter==='completed'}
+              tabIndex={0}
+              className={`tab ${filter==='completed' ? 'active' : ''}`}
+              onClick={()=>setFilter('completed')}
+              onKeyDown={(e)=>{ if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setFilter('completed') } }}
+            >Completed ({completedTasks.length})</button>
+          </div>
+          <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div className={`clear-ctrl ${filter === 'completed' ? 'show' : ''}`}>
+              {filter === 'completed' && (
+                <>
+                  <button
+                    className="small"
+                    onClick={() => {
+                      if (completedTasks.length === 0) return;
+                      setConfirmOpen(true);
+                    }}
+                  >
+                    Clear Completed
+                  </button>
+                </>
+              )}
             </div>
-          ))}
+          </div>
+        </div>
+
+        <div className="tab-content">
+          <div key={filter} className="tab-fade-enter-active">
+            <div className="task-list">
+              {filteredTasks.sort((a,b)=> new Date(b.date||0) - new Date(a.date||0)).map((task) => {
+                const due = task.date ? new Date(task.date) : null;
+                const overdue = due && !task.completed && (due.getTime() < Date.now());
+                return (
+                  <div key={task.id} style={{ width: '100%', maxWidth: 900 }}>
+                    <div className={`task-card ${overdue ? 'overdue' : ''}`}>
+                      <div className="task-card-inner">
+                        <div className="task-card-header">
+                          <h4 className="task-title">{task.title}</h4>
+                        </div>
+
+                        <div style={{ marginTop: 8, display: 'flex', gap: 8, alignItems: 'center' }}>
+                          <span className="badge category">{task.category}</span>
+                          {task.priority && <span className={`badge priority ${task.priority.toLowerCase()}`}>{task.priority}</span>}
+                          {task.categoryLabel && <span className="muted" style={{ marginLeft: 8 }}>{task.categoryLabel}</span>}
+                        </div>
+
+                        <div style={{ marginTop: 12 }}>
+                          {task.progress !== undefined && task.total ? (
+                            <>
+                              <div className="progress-track">
+                                <div className="progress-fill" style={{ width: `${(task.progress/task.total)*100}%` }} />
+                              </div>
+                              <div className="progress-text">{Math.round((task.progress/task.total)*100)}%</div>
+                            </>
+                          ) : (
+                            <div className="muted">{task.date ? new Date(task.date).toLocaleString() : 'No due date'}</div>
+                          )}
+                        </div>
+
+                       <div className="task-actions">
+  <div className="task-actions-left">
+    <button className="primary">
+      {task.completed ? 'Completed' : (task.progress ? 'Continue' : 'Start Task')}
+    </button>
+
+    <button
+      className="small"
+      onClick={() => {
+        setTasks(prev =>
+          prev.map(t =>
+            t.id === task.id
+              ? { ...t, completed: !t.completed }
+              : t
+          )
+        );
+      }}
+    >
+      {task.completed ? 'Undo' : 'Done'}
+    </button>
+  </div>
+
+  <button
+    className="small archive-btn"
+    onClick={() => {
+      setArchive(prev => [task, ...prev]);
+      setTasks(prev => prev.filter(t => t.id !== task.id));
+    }}
+  >
+    Archive
+  </button>
+</div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
         </div>
 
         <div id="archive-section" style={{ display: 'none', marginTop: 16 }}>

@@ -21,6 +21,11 @@ function Navbar() {
             Daily Notes
           </NavLink>
         </li>
+        <li>
+          <NavLink to="/login" className={({ isActive }) => (isActive ? 'active' : '')}>
+            Login
+          </NavLink>
+        </li>
       </ul>
     </nav>
   );
