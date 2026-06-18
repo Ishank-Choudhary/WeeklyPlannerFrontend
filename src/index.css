@@ -68,14 +68,12 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
+  min-width: 320px;
 }
 
 #root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
+  width: 100%;
   text-align: center;
-  border-inline: 1px solid var(--border);
   min-height: 100svh;
   display: flex;
   flex-direction: column;
@@ -126,4 +124,3 @@ code {
   padding: 4px 8px;
   background: var(--code-bg);
 }
-

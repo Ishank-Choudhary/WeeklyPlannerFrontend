@@ -1,159 +1,337 @@
-import { useEffect, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 
-const STORAGE_KEY = 'daily-notes-v1';
+const TASK_OPTIONS = [
+  { id: '', title: 'Link this note to a Weekly Planner task' },
+  { id: 'learn-linked-list', title: 'Learn Linked List' },
+  { id: 'binary-search-tree', title: 'Binary Search Tree' },
+  { id: 'design-system-tokens', title: 'Design System Tokens' },
+  { id: 'q2-performance-review', title: 'Q2 Performance Review' },
+  { id: 'graph-traversal-algorithms', title: 'Graph Traversal Algorithms' },
+  { id: 'read-atomic-habits', title: 'Read Atomic Habits' },
+  { id: 'plan-team-offsite', title: 'Plan Team Offsite' },
+];
 
-export default function NotesPage(){
-  // Helper to format local date (YYYY-MM-DD) using local timezone (works for IST/local time)
-  const formatLocalIso = (d = new Date()) => {
-    const yyyy = d.getFullYear();
-    const mm = String(d.getMonth() + 1).padStart(2, '0');
-    const dd = String(d.getDate()).padStart(2, '0');
-    return `${yyyy}-${mm}-${dd}`;
-  };
+const INITIAL_NOTES = [
+  {
+    id: 'note-1',
+    date: '2026-06-18',
+    title: 'DSA study plan',
+    body: 'Revise linked list operations and solve 3 problems before the evening review.',
+    linkedTaskId: 'learn-linked-list',
+    linkedTaskTitle: 'Learn Linked List',
+    tags: ['DSA', 'Study'],
+    createdAt: '10:30 AM',
+  },
+  {
+    id: 'note-2',
+    date: '2026-06-18',
+    title: 'Design tokens follow-up',
+    body: 'Check color contrast for badges and align the dashboard spacing with the reference.',
+    linkedTaskId: 'design-system-tokens',
+    linkedTaskTitle: 'Design System Tokens',
+    tags: ['Design'],
+    createdAt: '2:15 PM',
+  },
+  {
+    id: 'note-3',
+    date: '2026-06-17',
+    title: 'Reading reflection',
+    body: 'Atomic Habits notes: make the next action obvious, attractive, easy, and satisfying.',
+    linkedTaskId: 'read-atomic-habits',
+    linkedTaskTitle: 'Read Atomic Habits',
+    tags: ['Personal', 'Books'],
+    createdAt: '8:45 PM',
+  },
+  {
+    id: 'note-4',
+    date: '2026-06-16',
+    title: 'Offsite ideas',
+    body: 'Collect venue options, travel constraints, and async agenda prompts for the team.',
+    linkedTaskId: 'plan-team-offsite',
+    linkedTaskTitle: 'Plan Team Offsite',
+    tags: ['Work'],
+    createdAt: '11:05 AM',
+  },
+];
 
-  const todayIso = formatLocalIso();
-  const [date, setDate] = useState(todayIso);
-  const [notes, setNotes] = useState(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      return raw ? JSON.parse(raw) : {};
-    } catch {
-      // ignore localStorage parse errors
-      return {};
-    }
+function formatLocalIso(d = new Date()) {
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+function formatDateLabel(iso, todayIso) {
+  const date = new Date(`${iso}T00:00:00`);
+  const day = date.getDate();
+  const month = date.toLocaleDateString(undefined, { month: 'short' });
+  if (iso === todayIso) return `Today, ${day} ${month}`;
+  return `${day} ${month}`;
+}
+
+function formatPanelDate(iso) {
+  return new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
   });
+}
 
-  // history = { past: [], present: '', future: [] }
-  const [history, setHistory] = useState(() => ({ past: [], present: notes[todayIso] || '', future: [] }));
+function emptyForm() {
+  return {
+    title: '',
+    body: '',
+    linkedTaskId: '',
+    tagInput: '',
+  };
+}
 
-  // when date or notes change, reset history to the saved note for that date
-  useEffect(() => {
-    // schedule state update in microtask to avoid setState-in-effect lint
-    Promise.resolve().then(() => setHistory({ past: [], present: notes[date] || '', future: [] }));
-  }, [date, notes]);
+export default function NotesPage() {
+  const todayIso = formatLocalIso();
+  const editorRef = useRef(null);
+  const titleInputRef = useRef(null);
+  const [selectedDate, setSelectedDate] = useState(todayIso);
+  const [notes, setNotes] = useState(INITIAL_NOTES);
+  const [form, setForm] = useState(emptyForm);
+  const [editingId, setEditingId] = useState(null);
+  const [showCreateAgain, setShowCreateAgain] = useState(false);
 
-  useEffect(()=>{
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(notes)); } catch { /* ignore write errors */ }
-  }, [notes]);
+  const dates = useMemo(() => {
+    const dateSet = new Set([todayIso, selectedDate, ...notes.map((note) => note.date)]);
+    return Array.from(dateSet).sort((a, b) => new Date(`${b}T00:00:00`) - new Date(`${a}T00:00:00`));
+  }, [notes, selectedDate, todayIso]);
 
-  // Save indicator state
-  const [isSaving, setIsSaving] = useState(false);
-  const [lastSavedAt, setLastSavedAt] = useState(null);
+  const notesForDate = notes
+    .filter((note) => note.date === selectedDate)
+    .sort((a, b) => b.id.localeCompare(a.id));
 
-  // Autosave with debounce (800ms) for the current present text
-  useEffect(() => {
-    // schedule saving indicator set in microtask to avoid setState-in-effect lint
-    Promise.resolve().then(() => setIsSaving(true));
-    const id = setTimeout(() => {
-      const text = history.present;
-      setNotes(prev => {
-        const copy = { ...prev };
-        if (text && text.trim().length > 0) {
-          copy[date] = text;
-        } else {
-          delete copy[date];
-        }
-        return copy;
-      });
-      // update saving state after write
-      setIsSaving(false);
-      setLastSavedAt(Date.now());
-    }, 800);
+  const noteCounts = notes.reduce((acc, note) => {
+    acc[note.date] = (acc[note.date] || 0) + 1;
+    return acc;
+  }, {});
 
-    return () => clearTimeout(id);
-  }, [history.present, date]);
+  const selectedTask = TASK_OPTIONS.find((task) => task.id === form.linkedTaskId) || TASK_OPTIONS[0];
 
-  function handleSave(){ setNotes(prev => ({ ...prev, [date]: history.present })); }
-  function handleClear(){ setNotes(prev => { const copy = { ...prev }; delete copy[date]; return copy; }); setHistory(()=>({ past: [], present: '', future: [] })); }
-
-  // Undo/Redo
-  function undo(){
-    setHistory(h => {
-      if (!h.past || h.past.length === 0) return h;
-      const past = [...h.past];
-      const previous = past.pop();
-      const future = [h.present, ...(h.future || [])];
-      return { past, present: previous, future };
-    });
+  function resetForm() {
+    setForm(emptyForm());
+    setEditingId(null);
   }
 
-  function redo(){
-    setHistory(h => {
-      if (!h.future || h.future.length === 0) return h;
-      const future = [...h.future];
-      const next = future.shift();
-      const past = [...(h.past || []), h.present];
-      return { past, present: next, future };
-    });
-  }
+  function handleSave(e) {
+    e.preventDefault();
+    const title = form.title.trim();
+    const body = form.body.trim();
+    if (!title && !body) return;
 
-  // user typing: record a new present and push previous into past
-  function handleUserInput(value){
-    setHistory(h => ({ past: [...(h.past || []), h.present], present: value, future: [] }));
-  }
+    const tags = form.tagInput
+      .split(',')
+      .map((tag) => tag.trim())
+      .filter(Boolean);
 
-  // keyboard shortcuts for undo/redo
-  useEffect(()=>{
-    const onKey = (e) => {
-      const isMac = navigator.platform.toUpperCase().indexOf('MAC')>=0;
-      const mod = isMac ? e.metaKey : e.ctrlKey;
-      if (!mod) return;
-      const key = (e.key || '').toLowerCase();
-      if (key === 'z') { e.preventDefault(); undo(); }
-      else if (key === 'y') { e.preventDefault(); redo(); }
+    const payload = {
+      date: selectedDate,
+      title: title || 'Untitled note',
+      body,
+      linkedTaskId: selectedTask.id,
+      linkedTaskTitle: selectedTask.id ? selectedTask.title : '',
+      tags,
     };
-    window.addEventListener('keydown', onKey);
-    return ()=> window.removeEventListener('keydown', onKey);
-  }, []);
 
-  // Auto-update date when day rolls over so notes always follow today's date
-  useEffect(()=>{
-    const getTodayIso = () => formatLocalIso();
+    if (editingId) {
+      setNotes((prev) =>
+        prev.map((note) =>
+          note.id === editingId
+            ? { ...note, ...payload }
+            : note,
+        ),
+      );
+    } else {
+      setNotes((prev) => [
+        {
+          ...payload,
+          id: `note-${Date.now()}`,
+          createdAt: new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
+        },
+        ...prev,
+      ]);
+    }
 
-    // if date is out of sync, update on microtask to avoid setState-in-effect
-    const today = getTodayIso();
-    if (date !== today) Promise.resolve().then(() => setDate(today));
+    resetForm();
+    setShowCreateAgain(true);
+  }
 
-    // compute ms until next local midnight
-    const now = new Date();
-    const tomorrow = new Date(now);
-    tomorrow.setDate(now.getDate() + 1);
-    tomorrow.setHours(0,0,0,0);
-    const msUntilMidnight = tomorrow.getTime() - now.getTime();
+  function handleEdit(note) {
+    setSelectedDate(note.date);
+    setEditingId(note.id);
+    setShowCreateAgain(false);
+    setForm({
+      title: note.title,
+      body: note.body,
+      linkedTaskId: note.linkedTaskId || '',
+      tagInput: note.tags.join(', '),
+    });
+  }
 
-    const id = setTimeout(() => {
-      setDate(getTodayIso());
-    }, msUntilMidnight + 50); // small buffer
+  function handleDelete(noteId) {
+    setNotes((prev) => prev.filter((note) => note.id !== noteId));
+    if (editingId === noteId) resetForm();
+  }
 
-    return () => clearTimeout(id);
-  }, [date]);
+  function handleDateChange(nextDate) {
+    setSelectedDate(nextDate);
+    resetForm();
+    setShowCreateAgain(false);
+  }
+
+  function handleCreateNoteClick() {
+    resetForm();
+    setShowCreateAgain(false);
+
+    requestAnimationFrame(() => {
+      editorRef.current?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
+      });
+      titleInputRef.current?.focus();
+    });
+  }
 
   return (
-    <div style={{ padding: 24, display: 'flex', justifyContent: 'center' }}>
-      <div style={{ width: 'min(900px, 100%)' }}>
-        <h2 style={{ color: 'white', textAlign: 'center' }}>Daily Notes</h2>
-        <div style={{ display: 'flex', gap: 12, marginTop: 16, alignItems: 'center', justifyContent: 'center' }}>
-          <label style={{ color: '#9ca3af' }}>
-            Date: <input type="date" value={date} readOnly />
-          </label>
-        </div>
+    <div className="notes-page">
+      <div className="notes-layout">
+        <aside className="notes-sidebar">
+          <div className="notes-panel-title">Notes Timeline</div>
+          <div className="notes-date-list">
+            {dates.map((iso) => (
+              <button
+                key={iso}
+                type="button"
+                className={`notes-date-item ${iso === selectedDate ? 'active' : ''}`}
+                onClick={() => handleDateChange(iso)}
+              >
+                <span>{formatDateLabel(iso, todayIso)}</span>
+                <strong>{noteCounts[iso] || 0} notes</strong>
+              </button>
+            ))}
+          </div>
+        </aside>
 
-        <div style={{ marginTop: 12 }}>
-          <textarea value={history.present} onChange={(e)=>handleUserInput(e.target.value)} placeholder="Write your note for the day..." style={{ width: '100%', minHeight: 240, padding: 12, borderRadius: 8, border: '1px solid rgba(255,255,255,0.08)', background: '#0f1720', color: 'white' }} />
-        </div>
-
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'space-between', marginTop: 8, alignItems: 'center' }}>
-          <div>
-            <button className="small" onClick={handleClear}>Clear</button>
-            <button className="small primary" onClick={handleSave}>Save</button>
+        <section ref={editorRef} className="notes-editor">
+          <div className="notes-editor-header">
+            <div>
+              <h2>Daily Notes</h2>
+              <p>{editingId ? 'Editing saved note' : 'Capture context for the day'}</p>
+            </div>
+            <input type="date" value={selectedDate} onChange={(e) => handleDateChange(e.target.value)} />
           </div>
 
-          <div className="save-indicator">
-            {isSaving ? <span>Saving...</span> : (
-              lastSavedAt ? <span><span className="ticks">✓✓</span> Saved</span> : <span style={{ color: '#6b7280' }}>Not saved</span>
+          <form className="note-form note-form-card" onSubmit={handleSave}>
+            <div className="note-form-header">
+              <div>
+                <p className="eyebrow">{editingId ? 'Edit Note' : 'Create Note'}</p>
+                <h3>{editingId ? 'Refine your note' : 'Capture your thought'}</h3>
+              </div>
+              <span className="selected-date-pill">{formatPanelDate(selectedDate)}</span>
+            </div>
+
+            <div className="note-field">
+              <input
+                id="note-title"
+                className="note-input"
+                ref={titleInputRef}
+                aria-label="Note title"
+                value={form.title}
+                onChange={(e) => setForm((prev) => ({ ...prev, title: e.target.value }))}
+                placeholder="Add a short title - e.g. DSA study plan"
+              />
+            </div>
+
+            <div className="note-field">
+              <textarea
+                id="note-body"
+                className="note-textarea"
+                aria-label="Note body"
+                value={form.body}
+                onChange={(e) => setForm((prev) => ({ ...prev, body: e.target.value }))}
+                placeholder="Write your note here - thoughts, learnings, blockers, ideas, or daily reflections..."
+              />
+            </div>
+
+            <div className="note-field">
+              <select
+                id="linked-task"
+                className="note-select"
+                aria-label="Linked task"
+                value={form.linkedTaskId}
+                onChange={(e) => setForm((prev) => ({ ...prev, linkedTaskId: e.target.value }))}
+              >
+                {TASK_OPTIONS.map((task) => (
+                  <option key={task.id || 'none'} value={task.id}>{task.title}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="note-field">
+              <input
+                id="note-tags"
+                className="note-input"
+                aria-label="Tags"
+                value={form.tagInput}
+                onChange={(e) => setForm((prev) => ({ ...prev, tagInput: e.target.value }))}
+                placeholder="Add tags separated by commas - e.g. DSA, Study, Work"
+              />
+            </div>
+
+            <div className="note-actions">
+              <button className="secondary-button" type="button" onClick={resetForm}>Clear</button>
+              <button className="primary-button" type="submit">{editingId ? 'Update Note' : 'Save Note'}</button>
+            </div>
+          </form>
+
+          {showCreateAgain && (
+            <button className="create-another-note" type="button" onClick={handleCreateNoteClick}>
+              + Create another note for this date
+            </button>
+          )}
+        </section>
+
+        <section className="notes-list-panel">
+          <div className="notes-list-header">
+            <div>
+              <h3>Notes for {formatPanelDate(selectedDate)}</h3>
+              <p>{notesForDate.length} saved {notesForDate.length === 1 ? 'note' : 'notes'}</p>
+            </div>
+            <button className="small primary" type="button" onClick={handleCreateNoteClick}>+ Create your first note</button>
+          </div>
+
+          <div className="saved-notes-list">
+            {notesForDate.length === 0 ? (
+                <div className="notes-empty-state">
+                  <h4>No notes for this date yet</h4>
+                  <p>Start a fresh note or link one to a Weekly Planner task.</p>
+                <button className="primary" type="button" onClick={handleCreateNoteClick}>+ Create your first note</button>
+              </div>
+            ) : (
+              notesForDate.map((note) => (
+                <article key={note.id} className="saved-note-card">
+                  <div className="saved-note-topline">
+                    <h4>{note.title}</h4>
+                    <span>{note.createdAt}</span>
+                  </div>
+                  <p>{note.body}</p>
+                  <div className="saved-note-meta">
+                    {note.linkedTaskTitle && <span className="linked-task-badge">{note.linkedTaskTitle}</span>}
+                    {note.tags.map((tag) => <span key={tag} className="note-tag">{tag}</span>)}
+                  </div>
+                  <div className="saved-note-actions">
+                    <button className="small" type="button" onClick={() => handleEdit(note)}>Edit</button>
+                    <button className="small danger" type="button" onClick={() => handleDelete(note.id)}>Delete</button>
+                  </div>
+                </article>
+              ))
             )}
           </div>
-        </div>
+        </section>
       </div>
     </div>
   );

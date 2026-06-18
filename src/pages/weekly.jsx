@@ -10,7 +10,7 @@ import {
 import { SortableContext, verticalListSortingStrategy, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 
-const STORAGE_KEY = "weekly-board-v1";
+const STORAGE_KEY = "weekly-board-v2";
 
 function generateInitialBoard() {
   const today = new Date();
@@ -26,8 +26,8 @@ function generateInitialBoard() {
       id: `col-${i}`,
       title: d.toLocaleDateString(undefined, {
         weekday: "short",
-        month: "short",
         day: "numeric",
+        month: "short",
       }),
       tasks: [
         {
@@ -36,6 +36,7 @@ function generateInitialBoard() {
           priority: i % 3 === 0 ? "Red" : i % 3 === 1 ? "High" : "Medium",
           category: i % 2 === 0 ? "Work" : "General",
           progress: i % 2 === 0 ? 60 : 20,
+          hours: i % 2 === 0 ? 3 : 2,
         },
       ],
     };
@@ -89,14 +90,18 @@ function SortableTask({ task, onEdit, onDelete, onMove }) {
   };
 
   return (
-    <div ref={setNodeRef} style={style} className="card" {...attributes} {...listeners} tabIndex={0} onKeyDown={handleKeyDown}>
-      <div className="card-title">{task.title}</div>
-      <div className="card-meta">Priority: <span className={`pill priority-${task.priority.toLowerCase()}`}>{task.priority}</span> <span className="pill category">{task.category}</span></div>
-      <div className="card-progress">
-        <div className="progress-bar"><div className="progress-fill" style={{ width: `${task.progress}%` }} /></div>
-        <div className="progress-text">{task.progress}% Complete</div>
+    <div ref={setNodeRef} style={style} className="week-task-card" {...attributes} {...listeners} tabIndex={0} onKeyDown={handleKeyDown}>
+      <div className="week-task-title">{task.title}</div>
+      <div className="week-task-badges">
+        <span className={`pill priority-${task.priority.toLowerCase()}`}>{task.priority}</span>
+        <span className="pill category">{task.category}</span>
       </div>
-      <div className="card-actions">
+      <div className="week-task-progress">
+        <div className="task-progress-track"><div className="task-progress-fill" style={{ width: `${task.progress}%` }} /></div>
+        <div className="week-progress-text">{task.progress}% Complete</div>
+        <div className="week-task-hours">Hours: {Number(task.hours ?? 0)}h</div>
+      </div>
+      <div className="week-card-actions">
         <button className="small" onClick={() => onEdit(task)}>Edit</button>
         <button className="small danger" onClick={() => onDelete(task.id)}>Delete</button>
       </div>
@@ -130,15 +135,6 @@ export default function WeeklyPlanner() {
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 
-  // column width slider (persisted)
-  const COL_KEY = 'weekly-col-minw';
-  const [colMinWidth, setColMinWidth] = useState(() => {
-    try { const raw = localStorage.getItem(COL_KEY); if (raw) return Number(raw); } catch { /* ignore */ };
-    return 220;
-  });
-
-  useEffect(()=>{ try { localStorage.setItem(COL_KEY, String(colMinWidth)); } catch { /* ignore */ } }, [colMinWidth]);
-
   // modal and form state for add/edit
   const [modalOpen, setModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState(null);
@@ -150,7 +146,7 @@ export default function WeeklyPlanner() {
     setModalMode('add');
     setModalColId(colId);
     setEditingTaskId(null);
-    setForm({ title: '', priority: 'Medium', tag: '', progress: 0, hours: 0 });
+    setForm({ title: '', priority: 'Medium', category: '', progress: 0, hours: 0 });
     setModalOpen(true);
   }
 
@@ -233,35 +229,35 @@ export default function WeeklyPlanner() {
   return (
     <div className="weekly-dashboard">
       <div className="week-header">
-        <h2>Current Week</h2>
-        <p className="week-range">{getWeekRange()} <span className="sync">| Sync with Calendar</span></p>
+        <div>
+          <h2>Current Week</h2>
+        </div>
+        <div className="week-header-actions">
+          <p className="week-range">{getWeekRange()}</p>
+          <button className="sync-badge" type="button">Sync with Calendar</button>
+        </div>
       </div>
 
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-        <div className="week-board">
-          <div className="columns" style={{ ['--col-min-width']: `${colMinWidth}px` }}>
+        <div className="week-board-wrapper">
+          <div className="week-board">
             {board.map((col) => (
-              <div key={col.id} className="column" id={col.id}>
-                <div className="column-head">{col.title}</div>
-                <div className="column-body">
+              <div key={col.id} className="day-column" id={col.id}>
+                <div className="day-title">{col.title}</div>
+                <div className="day-body">
                   <SortableContext items={col.tasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
                     {col.tasks.map((t) => (
                       <SortableTask key={t.id} task={t} onEdit={(task)=>openEditModal(task, col.id)} onDelete={handleDelete} onMove={moveTaskByKeyboard} />
                     ))}
                   </SortableContext>
 
-                  <div className="add-slot" role="button" tabIndex={0} onClick={() => openAddModal(col.id)} onKeyDown={(evt)=>{ if(evt.key === 'Enter') openAddModal(col.id)}}>+</div>
+                  <button className="add-task-card" type="button" onClick={() => openAddModal(col.id)} onKeyDown={(evt)=>{ if(evt.key === 'Enter') openAddModal(col.id)}}>+ Add Task</button>
                 </div>
-                <div className="column-footer" onClick={() => openAddModal(col.id)}>+ Add Task</div>
               </div>
             ))}
           </div>
         </div>
       </DndContext>
-      <div className="column-slider">
-        <label>Column min width: {colMinWidth}px</label>
-        <input type="range" min="140" max="360" value={colMinWidth} onChange={(e)=>setColMinWidth(Number(e.target.value))} />
-      </div>
       {modalOpen && (
         <div className="modal-backdrop" role="dialog" aria-modal="true">
           <form className="modal" onSubmit={handleSubmitModal}>

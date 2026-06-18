@@ -1,8 +1,123 @@
 import { useEffect, useState } from "react";
 import Calendar from "../components/Calendar";
 
-const DASH_KEY = 'dashboard-tasks-v1';
+const DASH_KEY = 'dashboard-tasks-v2';
 const ARCHIVE_KEY = 'dashboard-archive-v1';
+
+const INITIAL_TASKS = [
+  {
+    id: 1,
+    title: "Learn Linked List",
+    date: '2026-06-18T09:00:00',
+    dueText: 'Jun 18, 2026',
+    dueNote: '1 day left',
+    category: "DSA",
+    priority: "High",
+    completed: false,
+  },
+  {
+    id: 2,
+    title: "Binary Search Tree",
+    date: '2026-06-20T09:00:00',
+    dueText: 'Jun 20, 2026',
+    dueNote: '3 days left',
+    category: "DSA",
+    priority: "Medium",
+    completed: false,
+  },
+  {
+    id: 3,
+    title: "Design System Tokens",
+    date: '2026-06-19T09:00:00',
+    dueText: 'Jun 19, 2026',
+    dueNote: '2 days left',
+    category: "Design",
+    priority: "High",
+    completed: false,
+  },
+  {
+    id: 4,
+    title: "Q2 Performance Review",
+    date: '2026-06-15T09:00:00',
+    dueText: 'Jun 15, 2026',
+    dueNote: '2 days overdue',
+    category: "Work",
+    priority: "High",
+    completed: false,
+    overdue: true,
+  },
+  {
+    id: 5,
+    title: "Graph Traversal Algorithms",
+    date: '2026-06-14T09:00:00',
+    dueText: 'Jun 14, 2026',
+    dueNote: '3 days overdue',
+    category: "DSA",
+    priority: "High",
+    completed: false,
+    overdue: true,
+  },
+  {
+    id: 6,
+    title: "Read Atomic Habits",
+    date: '2026-06-21T09:00:00',
+    dueText: 'Jun 21, 2026',
+    dueNote: '4 days left',
+    category: "Personal",
+    priority: "Low",
+    completed: false,
+    progress: 35,
+    total: 100,
+  },
+  {
+    id: 7,
+    title: "Plan Team Offsite",
+    date: '2026-06-22T09:00:00',
+    dueText: 'Jun 22, 2026',
+    dueNote: '5 days left',
+    category: "Work",
+    priority: "Medium",
+    completed: false,
+    progress: 55,
+    total: 100,
+  },
+  {
+    id: 8,
+    title: "Meal Prep Sunday",
+    date: '2026-06-21T09:00:00',
+    dueText: 'Jun 21, 2026',
+    dueNote: '4 days left',
+    category: "Personal",
+    priority: "Low",
+    completed: false,
+    progress: 25,
+    total: 100,
+  },
+  {
+    id: 9,
+    title: "Setup Weekly Planner UI",
+    category: "Project",
+    priority: "Medium",
+    completed: true,
+    dueNote: 'Completed',
+  },
+  {
+    id: 10,
+    title: "Finish Calendar Sidebar",
+    category: "Project",
+    priority: "High",
+    completed: true,
+    dueNote: 'Completed',
+  },
+  {
+    id: 11,
+    title: "Clean Dashboard Layout",
+    category: "Project",
+    priority: "Medium",
+    completed: true,
+    dueNote: 'Completed',
+  },
+];
 
 function relativeTime(iso) {
   if (!iso) return '';
@@ -18,47 +133,7 @@ function relativeTime(iso) {
 function Dashboard() {
   const [tasks, setTasks] = useState(()=>{
     try { const raw = localStorage.getItem(DASH_KEY); if (raw) return JSON.parse(raw); } catch { /* ignore */ }
-    return [
-      {
-        id: 1,
-        title: "Learn LinkedList",
-        date: '2026-06-14T09:30:00',
-        category: "DSA",
-        priority: "High",
-        completed: true,
-        categoryLabel: "Data Structure",
-      },
-      {
-        id: 2,
-        title: "Solve 20 DSA Questions",
-        date: '2026-06-10T18:15:00',
-        category: "DSA",
-        priority: "High",
-        completed: true,
-        progress: 4,
-        total: 20,
-        categoryLabel: 'Practice'
-      },
-      {
-        id: 3,
-        title: "Gym 5 Days",
-        date: '2026-06-12T07:00:00',
-        category: "Fitness",
-        priority: "Medium",
-        completed: true,
-        progress: 2,
-        total: 5,
-        categoryLabel: 'Health'
-      },
-      {
-        id: 4,
-        title: "Unfinished Task",
-        date: '2026-06-15T14:00:00',
-        category: "Misc",
-        priority: "Low",
-        completed: false,
-      }
-    ];
+    return INITIAL_TASKS;
   });
 
   const [archive, setArchive] = useState(()=>{
@@ -133,7 +208,37 @@ function Dashboard() {
   return (
     <div className="dashboard">
       <div className="calendar-section">
+        <div className="sidebar-brand">
+          <div className="brand-icon" aria-hidden="true">
+            <span></span>
+            <span></span>
+            <span></span>
+            <span></span>
+          </div>
+          <div>
+            <div className="brand-name">WeekAhead</div>
+            <div className="brand-subtitle">Productivity Dashboard</div>
+          </div>
+        </div>
+
+        <div className="sidebar-label">CALENDAR</div>
         <Calendar view="month" />
+
+        <div className="quick-stats-card">
+          <div className="sidebar-label">QUICK STATS</div>
+          <div className="quick-stat-row">
+            <span>Tasks this week</span>
+            <strong>35</strong>
+          </div>
+          <div className="quick-stat-row">
+            <span>Overdue</span>
+            <strong className="stat-danger">2</strong>
+          </div>
+          <div className="quick-stat-row">
+            <span>Due today</span>
+            <strong className="stat-warning">1</strong>
+          </div>
+        </div>
       </div>
       {confirmOpen && (
         <div className="confirm-backdrop" onClick={() => setConfirmOpen(false)}>
@@ -235,70 +340,30 @@ function Dashboard() {
 
         <div className="tab-content">
           <div key={filter} className="tab-fade-enter-active">
-            <div className="task-list">
+            <div className="task-grid">
               {filteredTasks.sort((a,b)=> new Date(b.date||0) - new Date(a.date||0)).map((task) => {
-                const due = task.date ? new Date(task.date) : null;
-                const overdue = due && !task.completed && (due.getTime() < Date.now());
+                const overdue = Boolean(task.overdue);
                 return (
-                  <div key={task.id} style={{ width: '100%', maxWidth: 900 }}>
-                    <div className={`task-card ${overdue ? 'overdue' : ''}`}>
-                      <div className="task-card-inner">
-                        <div className="task-card-header">
-                          <h4 className="task-title">{task.title}</h4>
-                        </div>
+                  <div key={task.id} className={`task-card ${overdue ? 'overdue' : ''}`}>
+                    <div className="task-card-content">
+                      {overdue && <div className="task-overdue-label">Overdue</div>}
+                      <h4 className="task-title">{task.title}</h4>
 
-                        <div style={{ marginTop: 8, display: 'flex', gap: 8, alignItems: 'center' }}>
-                          <span className="badge category">{task.category}</span>
-                          {task.priority && <span className={`badge priority ${task.priority.toLowerCase()}`}>{task.priority}</span>}
-                          {task.categoryLabel && <span className="muted" style={{ marginLeft: 8 }}>{task.categoryLabel}</span>}
-                        </div>
-
-                        <div style={{ marginTop: 12 }}>
-                          {task.progress !== undefined && task.total ? (
-                            <>
-                              <div className="progress-track">
-                                <div className="progress-fill" style={{ width: `${(task.progress/task.total)*100}%` }} />
-                              </div>
-                              <div className="progress-text">{Math.round((task.progress/task.total)*100)}%</div>
-                            </>
-                          ) : (
-                            <div className="muted">{task.date ? new Date(task.date).toLocaleString() : 'No due date'}</div>
-                          )}
-                        </div>
-
-                       <div className="task-actions">
-  <div className="task-actions-left">
-    <button className="primary">
-      {task.completed ? 'Completed' : (task.progress ? 'Continue' : 'Start Task')}
-    </button>
-
-    <button
-      className="small"
-      onClick={() => {
-        setTasks(prev =>
-          prev.map(t =>
-            t.id === task.id
-              ? { ...t, completed: !t.completed }
-              : t
-          )
-        );
-      }}
-    >
-      {task.completed ? 'Undo' : 'Done'}
-    </button>
-  </div>
-
-  <button
-    className="small archive-btn"
-    onClick={() => {
-      setArchive(prev => [task, ...prev]);
-      setTasks(prev => prev.filter(t => t.id !== task.id));
-    }}
-  >
-    Archive
-  </button>
-</div>
+                      <div className="task-badges">
+                        <span className="badge category">{task.category}</span>
+                        {task.priority && <span className={`badge priority ${task.priority.toLowerCase()}`}>{task.priority}</span>}
                       </div>
+
+                      <div className="task-meta-stack">
+                        {task.dueText && <div className="task-due">Due: <span>{task.dueText}</span></div>}
+                        <div className={`task-days-left ${overdue ? 'is-overdue' : ''}`}>{task.dueNote}</div>
+                      </div>
+                    </div>
+
+                    <div className="task-action">
+                      <button className="primary task-start-btn">
+                        {task.completed ? 'Completed' : 'Start'}
+                      </button>
                     </div>
                   </div>
                 );
